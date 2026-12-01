@@ -21,7 +21,7 @@ spec:
       - name: data-hub-lineage-ghcr-pull
       containers:
       - name: data-hub-lineage
-        image: ghcr.io/elifesciences/data-hub-lineage:main-a2ff9409-20261201.1533 # {"$imagepolicy": "data-hub:data-hub-lineage"}
+        image: ghcr.io/elifesciences/data-hub-lineage:main-e07740ea-20261201.1554 # {"$imagepolicy": "data-hub:data-hub-lineage"}
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
