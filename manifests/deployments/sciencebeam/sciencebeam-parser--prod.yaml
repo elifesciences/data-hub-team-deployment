@@ -77,6 +77,14 @@ spec:
         # image and the pod are hardened for untrusted documents.
         - name: SCIENCEBEAM_PARSER__DOC_TO_PDF__ENABLED
           value: 'false'
+        # One document at a time across every host, the authenticated API's
+        # included; up to four more wait for up to two minutes, then a 503.
+        - name: SCIENCEBEAM_PARSER__DOCUMENT_CONCURRENCY__MAX_ACTIVE
+          value: '1'
+        - name: SCIENCEBEAM_PARSER__DOCUMENT_CONCURRENCY__MAX_QUEUED
+          value: '4'
+        - name: SCIENCEBEAM_PARSER__DOCUMENT_CONCURRENCY__QUEUE_TIMEOUT_SECONDS
+          value: '120'
         volumeMounts:
         - name: cache
           mountPath: /root/.cache
@@ -160,6 +168,89 @@ spec:
         - api.sciencebeam.org
       secretName: api.sciencebeam.org-tls
 ---
+# The public demo on sciencebeam.org calls the parser from the visitor's
+# browser, so this host has no basic auth and allows only conversions, with
+# limits in its place. CORS is answered here rather than by the parser, so
+# that the browser can also read the limits' own 413 and 429 responses. How
+# many documents are converted at once is limited by the parser itself.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sciencebeam-parser-demo-cors--prod
+  namespace: sciencebeam
+spec:
+  headers:
+    accessControlAllowOriginList:
+    - https://sciencebeam.org
+    accessControlAllowMethods:
+    - POST
+    accessControlAllowHeaders:
+    - Accept
+    accessControlMaxAge: 86400
+    addVaryHeader: true
+    # Set here, so it replaces any a client sent. The parser serves this
+    # profile and refuses any other `profile`.
+    customRequestHeaders:
+      X-ScienceBeam-Fixed-Profile: recommended
+---
+# One request at a time per client IP (Traefik sees it through the proxy
+# protocol), before the upload is buffered, to bound how many uploads one
+# client can have buffered at once. It counts per Traefik replica, so one
+# client can still have up to one per replica.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sciencebeam-parser-demo-in-flight-per-client--prod
+  namespace: sciencebeam
+spec:
+  inFlightReq:
+    amount: 1
+    sourceCriterion:
+      # the connection's own address, not X-Forwarded-For
+      ipStrategy:
+        depth: 0
+        # one client usually has a whole /64
+        ipv6Subnet: 64
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sciencebeam-parser-demo-upload-size--prod
+  namespace: sciencebeam
+spec:
+  buffering:
+    # 50 MiB
+    maxRequestBodyBytes: 52428800
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sciencebeam-parser-demo--prod
+  namespace: sciencebeam
+  labels:
+    app: sciencebeam-parser--prod
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt"
+    # applied in this order
+    traefik.ingress.kubernetes.io/router.middlewares: sciencebeam-sciencebeam-parser-demo-cors-prod@kubernetescrd,sciencebeam-sciencebeam-parser-demo-in-flight-per-client-prod@kubernetescrd,sciencebeam-sciencebeam-parser-demo-upload-size-prod@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: demo-api.sciencebeam.org
+      http:
+        paths:
+          - pathType: Exact
+            path: "/api/convert"
+            backend:
+              service:
+                name: sciencebeam-parser--prod-scaler
+                port:
+                  number: 8080
+  tls:
+    - hosts:
+        - demo-api.sciencebeam.org
+      secretName: demo-api.sciencebeam.org-tls
+---
 apiVersion: http.keda.sh/v1alpha1
 kind: HTTPScaledObject
 metadata:
@@ -169,6 +260,7 @@ spec:
   hosts:
   - sciencebeam-parser.elifesciences.org
   - api.sciencebeam.org
+  - demo-api.sciencebeam.org
   - sciencebeam-parser--prod-scaler
   # the website preview forwards its /api here
   - preview.sciencebeam.org
