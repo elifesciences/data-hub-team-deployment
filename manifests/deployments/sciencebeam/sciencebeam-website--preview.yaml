@@ -18,7 +18,7 @@ spec:
       automountServiceAccountToken: false
       containers:
       - name: sciencebeam-website
-        image: ghcr.io/elifepathways/sciencebeam-website_unstable:main-ce72aab6-20261207.1609 # {"$imagepolicy": "sciencebeam:sciencebeam-website-unstable"}
+        image: ghcr.io/elifepathways/sciencebeam-website_unstable:main-79f80228-20261209.1201 # {"$imagepolicy": "sciencebeam:sciencebeam-website-unstable"}
         imagePullPolicy: IfNotPresent
         ports:
         - name: http
