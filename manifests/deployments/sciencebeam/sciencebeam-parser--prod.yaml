@@ -32,7 +32,10 @@ spec:
       # the parser does not call the Kubernetes API
       automountServiceAccountToken: false
       securityContext:
-        # the cache volume mounts root-owned; the image runs as uid 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        # the cache volume mounts root-owned
         fsGroup: 10001
         fsGroupChangePolicy: OnRootMismatch
       containers:
@@ -90,9 +93,6 @@ spec:
         - name: SCIENCEBEAM_PARSER__DOCUMENT_CONCURRENCY__QUEUE_TIMEOUT_SECONDS
           value: '120'
         volumeMounts:
-        # both, so the cache survives HOME moving to /home/sciencebeam
-        - name: cache
-          mountPath: /root/.cache
         - name: cache
           mountPath: /home/sciencebeam/.cache
       volumes:
