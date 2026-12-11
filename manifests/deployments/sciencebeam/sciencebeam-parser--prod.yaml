@@ -38,11 +38,19 @@ spec:
         # the cache volume mounts root-owned
         fsGroup: 10001
         fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: sciencebeam-parser
         # image: ghcr.io/elifepathways/sciencebeam-parser:0.1.18 # {"$imagepolicy": "sciencebeam:sciencebeam-parser-stable"}
         image: ghcr.io/elifepathways/sciencebeam-parser_unstable:main-91e34c1d-20261209.1813 # {"$imagepolicy": "sciencebeam:sciencebeam-parser-unstable"}
         imagePullPolicy: IfNotPresent
+        securityContext:
+          # the image is a full Debian, setuid binaries included
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
         ports:
         - name: http
           containerPort: 8070
