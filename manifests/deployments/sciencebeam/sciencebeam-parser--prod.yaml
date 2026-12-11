@@ -48,6 +48,7 @@ spec:
         securityContext:
           # the image is a full Debian, setuid binaries included
           allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
           capabilities:
             drop:
             - ALL
@@ -103,10 +104,20 @@ spec:
         volumeMounts:
         - name: cache
           mountPath: /home/sciencebeam/.cache
+        # the conversion's TemporaryDirectory, and `logs/server.log` relative
+        # to the image's working directory
+        - name: tmp
+          mountPath: /tmp
+        - name: logs
+          mountPath: /opt/sciencebeam_parser/logs
       volumes:
       - name: cache
         persistentVolumeClaim:
           claimName: sciencebeam-parser--prod-cache
+      - name: tmp
+        emptyDir: {}
+      - name: logs
+        emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
