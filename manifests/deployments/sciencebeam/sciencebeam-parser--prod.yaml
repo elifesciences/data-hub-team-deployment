@@ -84,16 +84,11 @@ spec:
         - name: SCIENCEBEAM_PARSER__DOCUMENT_CONCURRENCY__QUEUE_TIMEOUT_SECONDS
           value: '120'
         volumeMounts:
-        # the conversion's TemporaryDirectory, and `logs/server.log` relative
-        # to the image's working directory
+        # the conversion's TemporaryDirectory
         - name: tmp
           mountPath: /tmp
-        - name: logs
-          mountPath: /opt/sciencebeam_parser/logs
       volumes:
       - name: tmp
-        emptyDir: {}
-      - name: logs
         emptyDir: {}
 ---
 apiVersion: v1
