@@ -202,6 +202,17 @@ spec:
         reloader.stakater.com/search: "true"
     workers:
       kubernetes:
+        # Keep task pods off nodes with less than 4 GiB of memory: a t3.small (2 GiB)
+        # ran out of memory and stopped responding, leaving its pods stuck Terminating.
+        # Karpenter only launches instance types that satisfy this requirement.
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: karpenter.k8s.aws/instance-memory # MiB
+                      operator: Gt
+                      values: ["3072"]
         resources:
           requests:
             cpu: "100m"
